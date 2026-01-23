@@ -19,7 +19,11 @@ dist/
 .vscode/
 *.swp
 *.swo
+TODO.md
 
 # OS
 .DS_Store
 Thumbs.db
+
+# Source files
+examples/

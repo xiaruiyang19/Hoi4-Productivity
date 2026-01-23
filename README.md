@@ -4,7 +4,7 @@
 
 ## 分层架构
 
-- Ingestion / Loader：读取 base game + mod 的目录与覆盖关系，解析 Paradox script（txt）到原始结构或 AST。
+- Ingestion / Loader：读取 base game + mod 的目录与覆盖关系，解析 Paradox script（txt）到原始结构或 AST（已集成 vendored `pyradox-txt-parser`）。
 - IR / Domain Model：规范化领域模型（Equipment、Template、Modifier、TimelineEvent 等）。
 - Effect Engine：统一解释科技/精神/部长/法案/国策等来源的修正，生成时间线上的有效修正集合。
 - Planner / Optimizer / Simulator：根据目标与时间线修正进行生产分配与模拟。
@@ -28,3 +28,45 @@
 ```
 
 各层内目前仅包含空的 `.py` 文件，后续可逐步填充实现。
+
+## Sanity 子集（已实现）
+
+- 从 `game_dir` 与 `mod_dir` 读取 `common/units/equipment/*.txt`，使用 `pyradox-txt-parser` 解析 `build_cost_ic` 与 `archetype`。
+- 支持两种模板来源：
+  - `--tpl-source=game`（默认）：从 HoI4/BlackICE 的 `common/division_templates/*.txt` 自动读取编制；结合 `common/units/*.txt` 推导每种营/连的装备需求并汇总到模板总需求。
+  - `--tpl-source=file`：从外部 `templates.yml/json` 直接提供装备需求（旧方式，便于调试）。
+- 从 `goals.json/yaml` 读取目标（截止日、师数量、飞机数量、库存、军工数）。
+- 线性生产模型：`日产量 = 工厂数 * base_ic_per_day / cost_ic`。
+- 规划：按“所需 IC/日”比例分配军工；模拟至截止日，输出缺口与建议分配。
+
+### 运行
+
+1) 准备示例文件：`examples/templates.sample.yml` 与 `examples/goals.sample.json`
+
+2) 运行（确保 `PYTHONPATH=src` 或安装为包）：
+
+本地的游戏路径为：/mnt/SteamLibrary/steamapps/common/Hearts\ of\ Iron\ IV
+本地的黑冰Mod路径为：/mnt/e/SteamLibrary/steamapps/workshop/content/394360/1137372539
+
+```
+# 从游戏/Mod 自动读取编制（推荐）
+PYTHONPATH=src python -m hoiprod.output.cli plan \
+  --game-dir /mnt/SteamLibrary/steamapps/common/Hearts\ of\ Iron\ IV \
+  --mod-dir /mnt/e/SteamLibrary/steamapps/workshop/content/394360/1137372539 \
+  --tpl-source game \
+  --goals examples/goals.sample.json \
+  --csv-out plan.csv
+
+# 仍可使用文件提供装备需求（旧方式）
+PYTHONPATH=src python -m hoiprod.output.cli plan \
+  --game-dir /mnt/SteamLibrary/steamapps/common/Hearts\ of\ Iron\ IV \
+  --mod-dir /mnt/e/SteamLibrary/steamapps/workshop/content/394360/1137372539 \
+  --tpl-source file \
+  --templates examples/templates.sample.yml \
+  --goals examples/goals.sample.json \
+  --csv-out plan.csv
+```
+
+或安装后使用：`hoiprod plan ...`
+
+注意：模板文件提供“模板 → 装备需求”映射；飞机需求直接写在 goals 中。
