@@ -31,7 +31,7 @@
 
 ## Sanity 子集（已实现）
 
-- 从 `game_dir` 与 `mod_dir` 读取 `common/units/equipment/*.txt`，使用 `pyradox-txt-parser` 解析 `build_cost_ic` 与 `archetype`。
+- 暂不读取 `common/equipments/*.txt`（涉及原型与换代）。当前通过手写 `equipment_costs.(yml|json)` 提供受支持装备的 `build_cost_ic`。
 - 支持两种模板来源：
   - `--tpl-source=game`（默认）：从 HoI4/BlackICE 的 `common/division_templates/*.txt` 自动读取编制；结合 `common/units/*.txt` 推导每种营/连的装备需求并汇总到模板总需求。
   - `--tpl-source=file`：从外部 `templates.yml/json` 直接提供装备需求（旧方式，便于调试）。
@@ -41,7 +41,7 @@
 
 ### 运行
 
-1) 准备示例文件：`examples/templates.sample.yml` 与 `examples/goals.sample.json`
+1) 准备示例文件：`examples/templates.sample.yml`、`examples/equipment_costs.sample.yml` 与 `examples/goals.sample.json`
 
 2) 运行（确保 `PYTHONPATH=src` 或安装为包）：
 
@@ -54,6 +54,7 @@ PYTHONPATH=src python -m hoiprod.output.cli plan \
   --game-dir /mnt/SteamLibrary/steamapps/common/Hearts\ of\ Iron\ IV \
   --mod-dir /mnt/e/SteamLibrary/steamapps/workshop/content/394360/1137372539 \
   --tpl-source game \
+  --equip-costs examples/equipment_costs.sample.yml \
   --goals examples/goals.sample.json \
   --csv-out plan.csv
 
@@ -63,6 +64,7 @@ PYTHONPATH=src python -m hoiprod.output.cli plan \
   --mod-dir /mnt/e/SteamLibrary/steamapps/workshop/content/394360/1137372539 \
   --tpl-source file \
   --templates examples/templates.sample.yml \
+  --equip-costs examples/equipment_costs.sample.yml \
   --goals examples/goals.sample.json \
   --csv-out plan.csv
 ```

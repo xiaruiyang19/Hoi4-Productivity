@@ -4,7 +4,6 @@ import json
 import os
 from typing import Dict, Iterable, List, Tuple
 
-from hoiprod.config.paths import equipment_dirs
 from hoiprod.config.settings import SUPPORTED_ARCHETYPES
 from hoiprod.ingestion.fs import list_txt_files
 from hoiprod.ingestion.paradox_parser import parse_file
@@ -13,8 +12,8 @@ from hoiprod.ir.template import Template, DivisionStructure
 
 
 def _collect_equipment_files(game_dir: str, mod_dir: str | None = None) -> List[str]:
-    dirs = equipment_dirs(game_dir, mod_dir)
-    return list_txt_files(*dirs)
+    # 不再使用（暂时弃用装备表读取），保留占位以兼容调用
+    return []
 
 
 def _parse_equipment_files(paths: Iterable[str]) -> Dict[str, dict]:
@@ -165,11 +164,12 @@ def load_division_templates(game_dir: str, mod_dir: str | None = None) -> Dict[s
 
     简化计数：按 unit_type 的出现次数计数（regiments 与 support 各自统计）。
     """
+    # 优先使用 BlackICE（mod_dir）中的编制表；若未提供 mod_dir 则回退到 base game
     dirs = []
-    if game_dir:
-        dirs.append(os.path.join(game_dir, "common", "division_templates"))
     if mod_dir:
         dirs.append(os.path.join(mod_dir, "common", "division_templates"))
+    elif game_dir:
+        dirs.append(os.path.join(game_dir, "common", "division_templates"))
     files = list_txt_files(*dirs)
     results: Dict[str, DivisionStructure] = {}
     for p in files:
@@ -194,11 +194,12 @@ def load_unit_equipment_map(game_dir: str, mod_dir: str | None = None) -> Dict[s
     返回：unit_type -> { archetype -> qty_per_battalion }
     仅保留受支持的 archetype。
     """
+    # BlackICE 的 units 位于 mod_dir/common/units；若未提供 mod_dir 则回退 base game
     dirs = []
-    if game_dir:
-        dirs.append(os.path.join(game_dir, "common", "units"))
     if mod_dir:
         dirs.append(os.path.join(mod_dir, "common", "units"))
+    elif game_dir:
+        dirs.append(os.path.join(game_dir, "common", "units"))
     files = list_txt_files(*dirs)
     mapping: Dict[str, Dict[str, float]] = {}
     for p in files:
@@ -208,11 +209,19 @@ def load_unit_equipment_map(game_dir: str, mod_dir: str | None = None) -> Dict[s
             continue
         if not isinstance(data, dict):
             continue
-        for unit_type, spec in data.items():
+        # BlackICE 格式可能包在 sub_units = { ... }
+        unit_block = data.get("sub_units") if isinstance(data.get("sub_units"), dict) else data
+        for unit_type, spec in unit_block.items():
             if not isinstance(spec, dict):
                 continue
+            # BlackICE 中普遍用 need = { ... }，兼容 equipment/need
             eq = spec.get("equipment")
+            if eq is None:
+                eq = spec.get("need")
             if isinstance(eq, dict):
+                unsupported = [k for k in eq.keys() if k not in SUPPORTED_ARCHETYPES]
+                if unsupported:
+                    print(f"Warning: unit '{unit_type}' in {p} uses unsupported equipment: {', '.join(unsupported)}")
                 eq_map = {k: float(v) for k, v in eq.items() if k in SUPPORTED_ARCHETYPES}
                 if eq_map:
                     mapping[unit_type] = eq_map
@@ -221,6 +230,9 @@ def load_unit_equipment_map(game_dir: str, mod_dir: str | None = None) -> Dict[s
                 agg: Dict[str, float] = {}
                 for e in eq:
                     if isinstance(e, dict):
+                        unsupported = [k for k in e.keys() if k not in SUPPORTED_ARCHETYPES]
+                        if unsupported:
+                            print(f"Warning: unit '{unit_type}' in {p} uses unsupported equipment: {', '.join(unsupported)}")
                         for k, v in e.items():
                             if k in SUPPORTED_ARCHETYPES:
                                 agg[k] = agg.get(k, 0.0) + float(v)
@@ -248,6 +260,32 @@ def load_templates_from_game(game_dir: str, mod_dir: str | None = None) -> Dict[
     unit_eq = load_unit_equipment_map(game_dir, mod_dir)
     out: Dict[str, Template] = {}
     for name, struct in structs.items():
+        # Warn for unknown unit types referenced in templates
+        all_units = set(unit_eq.keys())
+        unknown = sorted([u for u in set((struct.battalions or {}).keys()) | set((struct.support or {}).keys()) if u not in all_units])
+        if unknown:
+            print(f"Warning: division template '{name}' references unknown unit types: {', '.join(unknown)}")
         needs = compute_template_equipment(struct, unit_eq)
         out[name] = Template(name=name, equipment_needs=needs, structure=struct)
+    return out
+
+
+# --- New: load equipment costs from a YAML/JSON file ---
+
+def load_equipment_costs_from_file(path: str) -> Dict[str, float]:
+    data = _load_structured_file(path)
+    if not isinstance(data, dict):
+        raise ValueError("Equipment costs file must be a mapping: archetype -> cost_ic")
+    # 仅取受支持的 archetype，未支持的给出 Warning
+    out: Dict[str, float] = {}
+    for k, v in data.items():
+        try:
+            cost = float(v)
+        except Exception:
+            print(f"Warning: invalid cost for '{k}' in {path}, skipped")
+            continue
+        if k in SUPPORTED_ARCHETYPES:
+            out[k] = cost
+        else:
+            print(f"Warning: unsupported equipment archetype in costs file: {k}")
     return out

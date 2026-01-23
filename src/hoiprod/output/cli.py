@@ -8,10 +8,9 @@ from typing import Dict
 
 from hoiprod.config.settings import BASE_IC_PER_FACTORY_PER_DAY
 from hoiprod.ingestion.loader import (
-    load_equipment,
     load_templates_from_file,
     load_templates_from_game,
-    select_equipment_variants,
+    load_equipment_costs_from_file,
 )
 from hoiprod.ir.template import Template
 from hoiprod.planner.optimizer import allocate_factories, compute_daily_targets
@@ -76,13 +75,11 @@ def plan_cmd(args: argparse.Namespace) -> int:
 
     stockpile = {k: float(v) for k, v in goals.get("stockpile", {}).items()}
 
-    # Load equipment and pick variants per archetype
-    equipment = load_equipment(game_dir, mod_dir)
-    chosen = select_equipment_variants(equipment)
-    cost_ic = {arch: equipment[key].cost_ic for arch, key in chosen.items()}
+    # Load equipment costs from file (hand-authored)
+    cost_ic = load_equipment_costs_from_file(args.equip_costs)
     missing = sorted([arch for arch in demand.keys() if arch not in cost_ic])
     if missing:
-        print(f"Warning: missing equipment cost for archetypes: {', '.join(missing)}")
+        print(f"Warning: missing equipment cost for archetypes in {args.equip_costs}: {', '.join(missing)}")
 
     needed_per_day = compute_daily_targets(demand, stockpile, days)
     allocation = allocate_factories(needed_per_day, cost_ic, total_mils, base_ic_per_day=base_ic)
@@ -122,6 +119,7 @@ def build_parser() -> argparse.ArgumentParser:
     plan.add_argument("--mod-dir", required=False, help="Path to mod directory (BlackICE)")
     plan.add_argument("--tpl-source", choices=["game", "file"], default="game", help="Template source: use game/mod division templates or a file")
     plan.add_argument("--templates", required=False, help="Templates YAML/JSON file (when --tpl-source=file)")
+    plan.add_argument("--equip-costs", required=True, help="Equipment costs YAML/JSON: archetype -> build_cost_ic")
     plan.add_argument("--goals", required=True, help="Goals JSON/YAML: divisions/aircraft/stockpile")
     plan.add_argument("--deadline", required=False, help="YYYY-MM-DD (overrides goals.deadline)")
     plan.add_argument("--mil", required=False, type=float, help="Total military factories (overrides goals.mil)")
