@@ -12,6 +12,7 @@ from hoiprod.ingestion.loader import (
     load_templates_from_game,
     load_equipment_costs_from_file,
 )
+from hoiprod.output.list_units import list_units_impl, units_cmd
 from hoiprod.ir.template import Template
 from hoiprod.planner.optimizer import allocate_factories, compute_daily_targets
 from hoiprod.planner.simulator import simulate_production
@@ -40,6 +41,11 @@ def plan_cmd(args: argparse.Namespace) -> int:
     goals_file = args.goals
     csv_out = args.csv_out
 
+    # If only listing units, do not run planning.
+    if getattr(args, "list_units", False):
+        costs = load_equipment_costs_from_file(args.equip_costs) if args.equip_costs else None
+        return list_units_impl(game_dir, mod_dir, only_supported=True, supported_from_costs=costs)
+
     goals = _load_goals(goals_file)
 
     deadline_s = args.deadline or goals.get("deadline")
@@ -58,7 +64,10 @@ def plan_cmd(args: argparse.Namespace) -> int:
             raise SystemExit("--templates is required when --tpl-source=file")
         templates = load_templates_from_file(templates_file)
     else:
-        templates = load_templates_from_game(game_dir, mod_dir)
+        # Supported 集合以成本表为准（若提供）
+        costs_for_support = load_equipment_costs_from_file(args.equip_costs) if args.equip_costs else None
+        supported_set = set(costs_for_support.keys()) if costs_for_support else None
+        templates = load_templates_from_game(game_dir, mod_dir, supported_archetypes=supported_set)
 
     # Goals: divisions and aircraft
     demand: Dict[str, float] = {}
@@ -120,12 +129,21 @@ def build_parser() -> argparse.ArgumentParser:
     plan.add_argument("--tpl-source", choices=["game", "file"], default="game", help="Template source: use game/mod division templates or a file")
     plan.add_argument("--templates", required=False, help="Templates YAML/JSON file (when --tpl-source=file)")
     plan.add_argument("--equip-costs", required=True, help="Equipment costs YAML/JSON: archetype -> build_cost_ic")
+    plan.add_argument("--list-units", action="store_true", help="List supported unit types and exit")
     plan.add_argument("--goals", required=True, help="Goals JSON/YAML: divisions/aircraft/stockpile")
     plan.add_argument("--deadline", required=False, help="YYYY-MM-DD (overrides goals.deadline)")
     plan.add_argument("--mil", required=False, type=float, help="Total military factories (overrides goals.mil)")
     plan.add_argument("--base-ic", required=False, type=float, help="IC per factory per day (default 4.5)")
     plan.add_argument("--csv-out", required=False, help="Write CSV summary to path")
     plan.set_defaults(func=plan_cmd)
+
+    # Units listing as standalone subcommand
+    units = sub.add_parser("list-units", help="List unit types (hierarchical)")
+    units.add_argument("--game-dir", required=True, help="Path to base game directory")
+    units.add_argument("--mod-dir", required=False, help="Path to mod directory (BlackICE)")
+    units.add_argument("--all", action="store_true", help="Include units without supported equipment mapping")
+    units.add_argument("--equip-costs", required=False, help="Equipment costs file to define supported equipment set")
+    units.set_defaults(func=units_cmd)
     return p
 
 
@@ -136,6 +154,8 @@ def main(argv: list[str] | None = None) -> int:
         p.print_help()
         return 2
     return args.func(args)
+
+
 
 
 if __name__ == "__main__":

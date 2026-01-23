@@ -49,6 +49,11 @@
 本地的黑冰Mod路径为：/mnt/e/SteamLibrary/steamapps/workshop/content/394360/1137372539
 
 ```
+# 列出“目前支持”的营/连名称（按组与变体分层显示）
+PYTHONPATH=src python -m hoiprod.output.cli list-units \
+  --game-dir /mnt/SteamLibrary/steamapps/common/Hearts\ of\ Iron\ IV \
+  --mod-dir /mnt/e/SteamLibrary/steamapps/workshop/content/394360/1137372539
+
 # 从游戏/Mod 自动读取编制（推荐）
 PYTHONPATH=src python -m hoiprod.output.cli plan \
   --game-dir /mnt/SteamLibrary/steamapps/common/Hearts\ of\ Iron\ IV \
@@ -67,6 +72,16 @@ PYTHONPATH=src python -m hoiprod.output.cli plan \
   --equip-costs examples/equipment_costs.sample.yml \
   --goals examples/goals.sample.json \
   --csv-out plan.csv
+```
+
+也可通过 `plan --list-units` 快速查看并退出：
+```
+PYTHONPATH=src python -m hoiprod.output.cli plan \
+  --game-dir /mnt/SteamLibrary/steamapps/common/Hearts\ of\ Iron\ IV \
+  --mod-dir /mnt/e/SteamLibrary/steamapps/workshop/content/394360/1137372539 \
+  --list-units \
+  --equip-costs examples/equipment_costs.sample.yml \
+  --goals examples/goals.sample.json
 ```
 
 或安装后使用：`hoiprod plan ...`
