@@ -123,6 +123,19 @@ def select_equipment_variants(equipment: Dict[str, Equipment]) -> Dict[str, str]
 
 from hoiprod.ingestion.fs import read_text
 
+# --- Warning control -------------------------------------------------------
+_DISABLED_WARNINGS: set[str] = set()
+
+
+def set_disabled_warnings(ids: set[str] | None):
+    global _DISABLED_WARNINGS
+    _DISABLED_WARNINGS = set(ids or [])
+
+
+def _warn(wid: str, msg: str):
+    if wid not in _DISABLED_WARNINGS:
+        print(msg)
+
 
 def _merge_dict_counts(dst: Dict[str, int], src: Dict[str, int]):
     for k, v in src.items():
@@ -189,56 +202,52 @@ def load_division_templates(game_dir: str, mod_dir: str | None = None) -> Dict[s
 
 
 def load_unit_equipment_map(game_dir: str, mod_dir: str | None = None, supported_archetypes: Optional[Set[str]] = None) -> Dict[str, Dict[str, float]]:
-    """读取 common/units 下的单位定义，提取每种 unit_type 的 `equipment` 需求。
-
-    返回：unit_type -> { archetype -> qty_per_battalion }
-    仅保留受支持的 archetype。
-    """
-    # BlackICE 的 units 位于 mod_dir/common/units；若未提供 mod_dir 则回退 base game
-    dirs = []
-    if mod_dir:
-        dirs.append(os.path.join(mod_dir, "common", "units"))
-    elif game_dir:
-        dirs.append(os.path.join(game_dir, "common", "units"))
-    files = list_txt_files(*dirs)
+    """读取 units 定义并生成 unit_type -> {archetype -> qty} 映射（mod 覆盖 base）。"""
     mapping: Dict[str, Dict[str, float]] = {}
     supported = set(supported_archetypes) if supported_archetypes is not None else set(SUPPORTED_ARCHETYPES)
-    for p in files:
-        try:
-            data = parse_file(p)
-        except Exception:
-            continue
-        if not isinstance(data, dict):
-            continue
-        # BlackICE 格式可能包在 sub_units = { ... }
-        unit_block = data.get("sub_units") if isinstance(data.get("sub_units"), dict) else data
-        for unit_type, spec in unit_block.items():
-            if not isinstance(spec, dict):
+    search_dirs: List[str] = []
+    if mod_dir:
+        search_dirs.append(os.path.join(mod_dir, "common", "units"))
+    if game_dir:
+        search_dirs.append(os.path.join(game_dir, "common", "units"))
+    for d in search_dirs:
+        files = list_txt_files(d)
+        for p in files:
+            try:
+                data = parse_file(p)
+            except Exception:
                 continue
-            # BlackICE 中普遍用 need = { ... }，兼容 equipment/need
-            eq = spec.get("equipment")
-            if eq is None:
-                eq = spec.get("need")
-            if isinstance(eq, dict):
-                unsupported = [k for k in eq.keys() if k not in supported]
-                if unsupported:
-                    print(f"Warning: unit '{unit_type}' in {p} uses unsupported equipment: {', '.join(unsupported)}")
-                eq_map = {k: float(v) for k, v in eq.items() if k in supported}
-                if eq_map:
-                    mapping[unit_type] = eq_map
-            # 如果 equipment 是列表（多个分组），取并集之和（保守累加）
-            elif isinstance(eq, list):
-                agg: Dict[str, float] = {}
-                for e in eq:
-                    if isinstance(e, dict):
-                        unsupported = [k for k in e.keys() if k not in supported]
-                        if unsupported:
-                            print(f"Warning: unit '{unit_type}' in {p} uses unsupported equipment: {', '.join(unsupported)}")
-                        for k, v in e.items():
-                            if k in supported:
-                                agg[k] = agg.get(k, 0.0) + float(v)
-                if agg:
-                    mapping[unit_type] = agg
+            if not isinstance(data, dict):
+                continue
+            unit_block = data.get("sub_units") if isinstance(data.get("sub_units"), dict) else data
+            for unit_type, spec in unit_block.items():
+                if not isinstance(spec, dict):
+                    continue
+                # 若已存在（来自更高优先级目录），跳过
+                if unit_type in mapping:
+                    continue
+                eq = spec.get("equipment")
+                if eq is None:
+                    eq = spec.get("need")
+                if isinstance(eq, dict):
+                    unsupported = [k for k in eq.keys() if k not in supported]
+                    if unsupported:
+                        _warn("unsupported_equipment", f"Warning: unit '{unit_type}' in {p} uses unsupported equipment: {', '.join(unsupported)}")
+                    eq_map = {k: float(v) for k, v in eq.items() if k in supported}
+                    if eq_map:
+                        mapping[unit_type] = eq_map
+                elif isinstance(eq, list):
+                    agg: Dict[str, float] = {}
+                    for e in eq:
+                        if isinstance(e, dict):
+                            unsupported = [k for k in e.keys() if k not in supported]
+                            if unsupported:
+                                _warn("unsupported_equipment", f"Warning: unit '{unit_type}' in {p} uses unsupported equipment: {', '.join(unsupported)}")
+                            for k, v in e.items():
+                                if k in supported:
+                                    agg[k] = agg.get(k, 0.0) + float(v)
+                    if agg:
+                        mapping[unit_type] = agg
     return mapping
 
 
@@ -265,7 +274,7 @@ def load_templates_from_game(game_dir: str, mod_dir: str | None = None, supporte
         all_units = set(unit_eq.keys())
         unknown = sorted([u for u in set((struct.battalions or {}).keys()) | set((struct.support or {}).keys()) if u not in all_units])
         if unknown:
-            print(f"Warning: division template '{name}' references unknown unit types: {', '.join(unknown)}")
+            _warn("unknown_unit_types", f"Warning: division template '{name}' references unknown unit types: {', '.join(unknown)}")
         needs = compute_template_equipment(struct, unit_eq)
         out[name] = Template(name=name, equipment_needs=needs, structure=struct)
     return out
@@ -277,7 +286,7 @@ def load_equipment_costs_from_file(path: str) -> Dict[str, float]:
     data = _load_structured_file(path)
     if not isinstance(data, dict):
         raise ValueError("Equipment costs file must be a mapping: archetype -> cost_ic")
-    # 仅取受支持的 archetype，未支持的给出 Warning
+    # 接受所有键作为受支持集合的一部分
     out: Dict[str, float] = {}
     for k, v in data.items():
         try:
@@ -285,91 +294,148 @@ def load_equipment_costs_from_file(path: str) -> Dict[str, float]:
         except Exception:
             print(f"Warning: invalid cost for '{k}' in {path}, skipped")
             continue
-        if k in SUPPORTED_ARCHETYPES:
-            out[k] = cost
-        else:
-            print(f"Warning: unsupported equipment archetype in costs file: {k}")
+        out[k] = cost
     return out
+
+
+def load_templates_from_structure_file(path: str, game_dir: str, mod_dir: str | None = None, supported_archetypes: Optional[Set[str]] = None) -> Dict[str, Template]:
+    """从结构化 YAML/JSON 文件读取编制结构，并结合 units 映射计算装备需求。
+
+    期望数据结构示例：
+    {
+      "templates": {
+        "GER_INF_36": {
+          "structure": {
+            "battalions": {"infantry": 9, "artillery_brigade": 3},
+            "support": {"engineer": 1, "recon": 1}
+          }
+        }
+      }
+    }
+    顶层也可直接是模板名到 structure 的映射。
+    """
+    data = _load_structured_file(path)
+    root = data.get("templates") if isinstance(data, dict) and isinstance(data.get("templates"), dict) else data
+    if not isinstance(root, dict):
+        raise ValueError("Invalid structure file: expected mapping of templates")
+    unit_eq = load_unit_equipment_map(game_dir, mod_dir, supported_archetypes=supported_archetypes)
+    out: Dict[str, Template] = {}
+    for name, entry in root.items():
+        if not isinstance(entry, dict):
+            continue
+        s = entry.get("structure") if isinstance(entry.get("structure"), dict) else entry
+        if not isinstance(s, dict):
+            continue
+        batt = s.get("battalions") if isinstance(s.get("battalions"), dict) else {}
+        sup = s.get("support") if isinstance(s.get("support"), dict) else {}
+        struct = DivisionStructure(battalions={k: int(v) for k, v in batt.items()}, support={k: int(v) for k, v in sup.items()})
+        # Warn unknown unit types
+        known_units = set(unit_eq.keys())
+        unknown = sorted([u for u in set(struct.battalions.keys()) | set(struct.support.keys()) if u not in known_units])
+        if unknown:
+            _warn("unknown_unit_types", f"Warning: structure template '{name}' references unknown unit types: {', '.join(unknown)}")
+        needs = compute_template_equipment(struct, unit_eq)
+        out[name] = Template(name=name, equipment_needs=needs, structure=struct)
+    return out
+
+
+def compute_template_width(struct: DivisionStructure, unit_widths: Dict[str, float]) -> float:
+    width = 0.0
+    for unit_type, count in (struct.battalions or {}).items():
+        w = float(unit_widths.get(unit_type, 0.0))
+        width += w * float(count)
+    for unit_type, count in (struct.support or {}).items():
+        w = float(unit_widths.get(unit_type, 0.0))
+        width += w * float(count)
+    return width
 
 
 from typing import Optional, Set
 
 
-def enumerate_units(game_dir: str, mod_dir: str | None = None, supported_archetypes: Optional[Set[str]] = None) -> Dict[str, dict]:
-    """扫描 units 定义并返回元数据：
-    name -> { group, parent, transport, supported: bool, supported_eq: {arch->qty}, unsupported_eq: [keys] }
-    
-    - group: 读取 spec.group（如 support）
-    - parent: 读取 spec.same_support_type（用于把变体聚合到同一父类目）
-    - transport: 若存在则带出（用于展示如“[摩托化]”提示）
-    - supported: 存在至少一个受支持装备需求
-    - unsupported_eq: 在 equipment/need 中识别到的未受支持的键
+def load_unit_defs(game_dir: str, mod_dir: str | None = None, supported_archetypes: Optional[Set[str]] = None) -> Dict[str, dict]:
+    """加载单位定义（mod 覆盖 base），返回包含装备映射、战斗宽度与元信息的字典。
+
+    返回： name -> {
+      'equipment': {arch->qty}, 'combat_width': float,
+      'group': str|None, 'parent': str|None, 'transport': str|None,
+      'types': [str], 'source': path
+    }
     """
-    # 源路径与 load_unit_equipment_map 相同：优先 mod，再回退 base game
-    dirs = []
-    if mod_dir:
-        dirs.append(os.path.join(mod_dir, "common", "units"))
-    elif game_dir:
-        dirs.append(os.path.join(game_dir, "common", "units"))
-    files = list_txt_files(*dirs)
     meta: Dict[str, dict] = {}
     supported = set(supported_archetypes) if supported_archetypes is not None else set(SUPPORTED_ARCHETYPES)
-    for p in files:
-        try:
-            data = parse_file(p)
-        except Exception:
-            continue
-        if not isinstance(data, dict):
-            continue
-        unit_block = data.get("sub_units") if isinstance(data.get("sub_units"), dict) else data
-        for unit_type, spec in unit_block.items():
-            if not isinstance(spec, dict):
+    search_dirs: List[str] = []
+    if mod_dir:
+        search_dirs.append(os.path.join(mod_dir, "common", "units"))
+    if game_dir:
+        search_dirs.append(os.path.join(game_dir, "common", "units"))
+    for d in search_dirs:
+        files = list_txt_files(d)
+        for p in files:
+            try:
+                data = parse_file(p)
+            except Exception:
                 continue
-            group = spec.get("group") if isinstance(spec.get("group"), str) else None
-            parent = spec.get("same_support_type") if isinstance(spec.get("same_support_type"), str) else None
-            transport = spec.get("transport") if isinstance(spec.get("transport"), str) else None
-            # type can be a list (group) or single string
-            types_list = []
-            tval = spec.get("type")
-            if isinstance(tval, list):
-                types_list = [str(x) for x in tval if isinstance(x, (str, int, float))]
-            elif isinstance(tval, str):
-                types_list = [tval]
-            eq = spec.get("equipment")
-            if eq is None:
-                eq = spec.get("need")
-            supported_eq: Dict[str, float] = {}
-            unsupported: set[str] = set()
-            if isinstance(eq, dict):
-                for k, v in eq.items():
-                    try:
-                        fv = float(v)
-                    except Exception:
-                        continue
-                    if k in supported:
-                        supported_eq[k] = supported_eq.get(k, 0.0) + fv
-                    else:
-                        unsupported.add(k)
-            elif isinstance(eq, list):
-                for e in eq:
-                    if isinstance(e, dict):
-                        for k, v in e.items():
-                            try:
-                                fv = float(v)
-                            except Exception:
-                                continue
-                            if k in supported:
-                                supported_eq[k] = supported_eq.get(k, 0.0) + fv
-                            else:
-                                unsupported.add(k)
-            meta[unit_type] = {
-                "group": group,
-                "parent": parent,
-                "transport": transport,
-                "types": types_list,
-                "supported": len(supported_eq) > 0,
-                "supported_eq": supported_eq,
-                "unsupported_eq": sorted(unsupported),
-                "source": p,
-            }
+            if not isinstance(data, dict):
+                continue
+            unit_block = data.get("sub_units") if isinstance(data.get("sub_units"), dict) else data
+            for unit_type, spec in unit_block.items():
+                if not isinstance(spec, dict):
+                    continue
+                if unit_type in meta:
+                    continue
+                group = spec.get("group") if isinstance(spec.get("group"), str) else None
+                parent = spec.get("same_support_type") if isinstance(spec.get("same_support_type"), str) else None
+                transport = spec.get("transport") if isinstance(spec.get("transport"), str) else None
+                # type can be list or str
+                tval = spec.get("type")
+                types_list: List[str] = []
+                if isinstance(tval, list):
+                    types_list = [str(x) for x in tval if isinstance(x, (str, int, float))]
+                elif isinstance(tval, str):
+                    types_list = [tval]
+                width = 0.0
+                try:
+                    if spec.get("combat_width") is not None:
+                        width = float(spec.get("combat_width"))
+                except Exception:
+                    width = 0.0
+                eq = spec.get("equipment") or spec.get("need")
+                supported_eq: Dict[str, float] = {}
+                if isinstance(eq, dict):
+                    for k, v in eq.items():
+                        try:
+                            fv = float(v)
+                        except Exception:
+                            continue
+                        if k in supported:
+                            supported_eq[k] = supported_eq.get(k, 0.0) + fv
+                elif isinstance(eq, list):
+                    for e in eq:
+                        if isinstance(e, dict):
+                            for k, v in e.items():
+                                try:
+                                    fv = float(v)
+                                except Exception:
+                                    continue
+                                if k in supported:
+                                    supported_eq[k] = supported_eq.get(k, 0.0) + fv
+                meta[unit_type] = {
+                    "equipment": supported_eq,
+                    "combat_width": width,
+                    "group": group,
+                    "parent": parent,
+                    "transport": transport,
+                    "types": types_list,
+                    "source": p,
+                }
     return meta
+
+
+def enumerate_units(game_dir: str, mod_dir: str | None = None, supported_archetypes: Optional[Set[str]] = None) -> Dict[str, dict]:
+    defs = load_unit_defs(game_dir, mod_dir, supported_archetypes=supported_archetypes)
+    for name, m in defs.items():
+        m["supported"] = bool(m.get("equipment"))
+        m["supported_eq"] = m.get("equipment", {})
+        m["unsupported_eq"] = []
+    return defs

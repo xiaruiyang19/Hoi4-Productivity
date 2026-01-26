@@ -29,6 +29,11 @@
 
 各层内目前仅包含空的 `.py` 文件，后续可逐步填充实现。
 
+示例与用户配置（examples/）：
+- `examples/config/`：装备成本等通用配置（equipment_costs.yml）
+- `examples/divisions/`：自定义师编制（结构化 battalions/support）
+- `examples/goals/`：目标文件（截止日、分配、库存）
+
 ## Sanity 子集（已实现）
 
 - 暂不读取 `common/equipments/*.txt`（涉及原型与换代）。当前通过手写 `equipment_costs.(yml|json)` 提供受支持装备的 `build_cost_ic`。
@@ -41,47 +46,64 @@
 
 ### 运行
 
-1) 准备示例文件：`examples/templates.sample.yml`、`examples/equipment_costs.sample.yml` 与 `examples/goals.sample.json`
+1) 准备示例文件（已分目录维护）：
+   - 装备成本：`examples/config/equipment_costs.yml`
+   - 自定义编制（结构化）：`examples/divisions/germany_1936.yml`
+   - 目标：`examples/goals/germany_1936.json`
 
 2) 运行（确保 `PYTHONPATH=src` 或安装为包）：
 
-本地的游戏路径为：/mnt/SteamLibrary/steamapps/common/Hearts\ of\ Iron\ IV
+本地的游戏路径为："/mnt/e/SteamLibrary/steamapps/common/Hearts of Iron IV"
 本地的黑冰Mod路径为：/mnt/e/SteamLibrary/steamapps/workshop/content/394360/1137372539
 
 ```
 # 列出“目前支持”的营/连名称（按组与变体分层显示）
 PYTHONPATH=src python -m hoiprod.output.cli list-units \
-  --game-dir /mnt/SteamLibrary/steamapps/common/Hearts\ of\ Iron\ IV \
-  --mod-dir /mnt/e/SteamLibrary/steamapps/workshop/content/394360/1137372539
+  --game-dir "/mnt/e/SteamLibrary/steamapps/common/Hearts of Iron IV" \
+  --mod-dir /mnt/e/SteamLibrary/steamapps/workshop/content/394360/1137372539 \
+  --equip-costs examples/config/equipment_costs.yml
 
 # 从游戏/Mod 自动读取编制（推荐）
 PYTHONPATH=src python -m hoiprod.output.cli plan \
-  --game-dir /mnt/SteamLibrary/steamapps/common/Hearts\ of\ Iron\ IV \
+  --game-dir "/mnt/e/SteamLibrary/steamapps/common/Hearts of Iron IV" \
   --mod-dir /mnt/e/SteamLibrary/steamapps/workshop/content/394360/1137372539 \
   --tpl-source game \
-  --equip-costs examples/equipment_costs.sample.yml \
-  --goals examples/goals.sample.json \
+  --equip-costs examples/config/equipment_costs.yml \
+  --goals examples/goals/germany_1936.json \
   --csv-out plan.csv
 
 # 仍可使用文件提供装备需求（旧方式）
 PYTHONPATH=src python -m hoiprod.output.cli plan \
-  --game-dir /mnt/SteamLibrary/steamapps/common/Hearts\ of\ Iron\ IV \
+  --game-dir "/mnt/e/SteamLibrary/steamapps/common/Hearts of Iron IV" \
   --mod-dir /mnt/e/SteamLibrary/steamapps/workshop/content/394360/1137372539 \
   --tpl-source file \
-  --templates examples/templates.sample.yml \
-  --equip-costs examples/equipment_costs.sample.yml \
-  --goals examples/goals.sample.json \
+  --templates examples/divisions/germany_1936.yml \
+  --structure \
+  --equip-costs examples/config/equipment_costs.yml \
+  --goals examples/goals/germany_1936.json \
   --csv-out plan.csv
 ```
 
 也可通过 `plan --list-units` 快速查看并退出：
 ```
 PYTHONPATH=src python -m hoiprod.output.cli plan \
-  --game-dir /mnt/SteamLibrary/steamapps/common/Hearts\ of\ Iron\ IV \
+  --game-dir "/mnt/e/SteamLibrary/steamapps/common/Hearts of Iron IV" \
   --mod-dir /mnt/e/SteamLibrary/steamapps/workshop/content/394360/1137372539 \
   --list-units \
-  --equip-costs examples/equipment_costs.sample.yml \
-  --goals examples/goals.sample.json
+  --equip-costs examples/config/equipment_costs.yml \
+  --goals examples/goals/germany_1936.json
+```
+
+仅输出需求（不做规划）：
+```
+PYTHONPATH=src python -m hoiprod.output.cli requirements \
+  --game-dir "/mnt/e/SteamLibrary/steamapps/common/Hearts of Iron IV" \
+  --mod-dir /mnt/e/SteamLibrary/steamapps/workshop/content/394360/1137372539 \
+  --tpl-source file \
+  --templates examples/divisions/germany_1936.yml \
+  --structure \
+  --equip-costs examples/config/equipment_costs.yml \
+  --goals examples/goals/germany_1936.json
 ```
 
 或安装后使用：`hoiprod plan ...`

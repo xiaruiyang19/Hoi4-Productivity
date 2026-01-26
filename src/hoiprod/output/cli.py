@@ -6,13 +6,15 @@ import os
 from datetime import date
 from typing import Dict
 
-from hoiprod.config.settings import BASE_IC_PER_FACTORY_PER_DAY
+from hoiprod.config.settings import BASE_IC_PER_FACTORY_PER_DAY, SUPPORTED_ARCHETYPES
 from hoiprod.ingestion.loader import (
     load_templates_from_file,
     load_templates_from_game,
     load_equipment_costs_from_file,
+    set_disabled_warnings,
 )
 from hoiprod.output.list_units import list_units_impl, units_cmd
+from hoiprod.output.requirements import requirements_cmd
 from hoiprod.ir.template import Template
 from hoiprod.planner.optimizer import allocate_factories, compute_daily_targets
 from hoiprod.planner.simulator import simulate_production
@@ -46,6 +48,16 @@ def plan_cmd(args: argparse.Namespace) -> int:
         costs = load_equipment_costs_from_file(args.equip_costs) if args.equip_costs else None
         return list_units_impl(game_dir, mod_dir, only_supported=True, supported_from_costs=costs)
 
+    # Apply warnings filter (GNU style --Wno-*)
+    disabled = set()
+    if getattr(args, "Wno_all", False):
+        disabled.update({"unsupported_equipment", "unknown_unit_types"})
+    if getattr(args, "Wno_unsupported_equipment", False):
+        disabled.add("unsupported_equipment")
+    if getattr(args, "Wno_unknown_unit_types", False):
+        disabled.add("unknown_unit_types")
+    set_disabled_warnings(disabled)
+
     goals = _load_goals(goals_file)
 
     deadline_s = args.deadline or goals.get("deadline")
@@ -66,7 +78,9 @@ def plan_cmd(args: argparse.Namespace) -> int:
     else:
         # Supported 集合以成本表为准（若提供）
         costs_for_support = load_equipment_costs_from_file(args.equip_costs) if args.equip_costs else None
-        supported_set = set(costs_for_support.keys()) if costs_for_support else None
+        supported_set = None
+        if costs_for_support:
+            supported_set = set(costs_for_support.keys()) | set(SUPPORTED_ARCHETYPES)
         templates = load_templates_from_game(game_dir, mod_dir, supported_archetypes=supported_set)
 
     # Goals: divisions and aircraft
@@ -135,6 +149,9 @@ def build_parser() -> argparse.ArgumentParser:
     plan.add_argument("--mil", required=False, type=float, help="Total military factories (overrides goals.mil)")
     plan.add_argument("--base-ic", required=False, type=float, help="IC per factory per day (default 4.5)")
     plan.add_argument("--csv-out", required=False, help="Write CSV summary to path")
+    plan.add_argument("--Wno-unsupported-equipment", dest="Wno_unsupported_equipment", action="store_true", help="Disable warnings for unsupported equipment in units")
+    plan.add_argument("--Wno-unknown-unit-types", dest="Wno_unknown_unit_types", action="store_true", help="Disable warnings for unknown unit types in templates")
+    plan.add_argument("--Wno-all", dest="Wno_all", action="store_true", help="Disable all warnings controllable via Wno")
     plan.set_defaults(func=plan_cmd)
 
     # Units listing as standalone subcommand
@@ -143,7 +160,25 @@ def build_parser() -> argparse.ArgumentParser:
     units.add_argument("--mod-dir", required=False, help="Path to mod directory (BlackICE)")
     units.add_argument("--all", action="store_true", help="Include units without supported equipment mapping")
     units.add_argument("--equip-costs", required=False, help="Equipment costs file to define supported equipment set")
+    units.add_argument("--Wno-unsupported-equipment", dest="Wno_unsupported_equipment", action="store_true", help="Disable warnings for unsupported equipment in units")
+    units.add_argument("--Wno-unknown-unit-types", dest="Wno_unknown_unit_types", action="store_true", help="Disable warnings for unknown unit types in templates")
+    units.add_argument("--Wno-all", dest="Wno_all", action="store_true", help="Disable all warnings controllable via Wno")
     units.set_defaults(func=units_cmd)
+
+    # Requirements: compute equipment totals for goals without planning
+    req = sub.add_parser("requirements", help="Compute equipment requirements for goals without planning")
+    req.add_argument("--game-dir", required=True, help="Path to base game directory")
+    req.add_argument("--mod-dir", required=False, help="Path to mod directory (BlackICE)")
+    req.add_argument("--tpl-source", choices=["game", "file"], default="game", help="Template source: game/mod or file")
+    req.add_argument("--templates", required=False, help="Templates structure file (YAML/JSON) when --tpl-source=file")
+    req.add_argument("--structure", action="store_true", help="Interpret --templates as structure (battalions/support)")
+    req.add_argument("--equip-costs", required=False, help="Equipment costs file to define supported equipment set")
+    req.add_argument("--goals", required=True, help="Goals JSON/YAML: divisions/aircraft/stockpile")
+    req.add_argument("--csv-out", required=False, help="Write CSV summary to path")
+    req.add_argument("--Wno-unsupported-equipment", dest="Wno_unsupported_equipment", action="store_true", help="Disable warnings for unsupported equipment in units")
+    req.add_argument("--Wno-unknown-unit-types", dest="Wno_unknown_unit_types", action="store_true", help="Disable warnings for unknown unit types in templates")
+    req.add_argument("--Wno-all", dest="Wno_all", action="store_true", help="Disable all warnings controllable via Wno")
+    req.set_defaults(func=requirements_cmd)
     return p
 
 

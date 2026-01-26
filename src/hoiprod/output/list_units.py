@@ -6,7 +6,9 @@ from typing import Dict
 from hoiprod.ingestion.loader import (
     enumerate_units,
     load_equipment_costs_from_file,
+    set_disabled_warnings,
 )
+from hoiprod.config.settings import SUPPORTED_ARCHETYPES
 
 
 _GROUP_CN = {
@@ -36,14 +38,23 @@ _SUPPORT_PARENT_CN = {
     "recon": "侦察连",
     "support_recon": "侦察连",
     "engineer": "工兵连",
+    "combat_engineer": "战斗工兵连",
     "signal": "信号连",
     "logistics": "后勤连",
     "maintenance": "维修连",
     "field_hospital": "医疗连",
-    "support_artillery": "支援炮兵",
+    "artillery_heavy": "重炮连",
+    "artillery_rail": "轨道炮连",
     "anti_tank": "反坦克连",
+    "anti_tank_heavy": "重型反坦克连",
     "anti_air": "防空连",
+    "anti_air_heavy": "重型防空连",
     "DIV_HQ": "指挥部",
+    "logistics_company": "后勤连",
+    "maintenance_company": "维修连",
+    "signal_company": "通信连",
+    "spotter_air": "炮兵航空观察连",
+
 }
 
 
@@ -67,7 +78,10 @@ def list_units_impl(
     only_supported: bool = True,
     supported_from_costs: Dict[str, float] | None = None,
 ) -> int:
-    supported_keys = set(supported_from_costs.keys()) if supported_from_costs else None
+    # 支持集：成本文件 + 默认集合 的并集，避免遗漏（如 chassis 类键）
+    supported_keys = None
+    if supported_from_costs:
+        supported_keys = set(supported_from_costs.keys()) | set(SUPPORTED_ARCHETYPES)
     meta = enumerate_units(game_dir, mod_dir, supported_archetypes=supported_keys)
 
     # Build hierarchy:
@@ -129,5 +143,13 @@ def units_cmd(args: argparse.Namespace) -> int:
             costs = load_equipment_costs_from_file(args.equip_costs)
         except Exception:
             costs = None
+    # Apply warnings filter (GNU style --Wno-*)
+    disabled = set()
+    if getattr(args, "Wno_all", False):
+        disabled.update({"unsupported_equipment", "unknown_unit_types"})
+    if getattr(args, "Wno_unsupported_equipment", False):
+        disabled.add("unsupported_equipment")
+    if getattr(args, "Wno_unknown_unit_types", False):
+        disabled.add("unknown_unit_types")
+    set_disabled_warnings(disabled)
     return list_units_impl(args.game_dir, args.mod_dir, only_supported=not args.all, supported_from_costs=costs)
-

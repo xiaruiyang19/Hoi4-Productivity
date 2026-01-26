@@ -32,7 +32,12 @@ SUPPORTED_ARCHETYPES = {
     "motorized_lia_equipment", # 轻型汽车
 
     # 装甲部队装备
-    "light_tank_equipment",   # 轻型坦克
+    # "light_tank_equipment",   # 轻型坦克
+    "light_tank_chassis",     # 轻型坦克底盘
+    # "medium_tank_equipment",  # 中型坦克
+    "medium_tank_chassis",    # 中型坦克底盘
+    # "heavy_tank_equipment",   # 重型坦克
+    "heavy_tank_chassis",     # 重型坦克底盘
 
     # 空军装备
     "fighter_equipment",      # 战斗机
