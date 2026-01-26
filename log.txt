@@ -1,5 +1,175 @@
 /mnt/e/SteamLibrary/steamapps/workshop/content/394360/1137372539/common/units/equipment/battle_cruisers.txt, line 1: Skipping header token "#Now in ship_hull_cruiser.txt".
 /mnt/e/SteamLibrary/steamapps/workshop/content/394360/1137372539/common/units/equipment/carriers.txt, line 1: Skipping header token "#Now in ship_hull_carrier.txt".
-> /home/vence/hoiprod/src/hoiprod/ingestion/loader.py(378)load_unit_defs()
--> try:
-(Pdb) 
+前线部队
+  - 步兵
+    - airborne_anti_tank_brigade [anti_tank_equipment]
+    - american_amph_lv [amph_american_lv_equipment]
+    - american_amph_lv_assault [amph_american_lv_equipment]
+    - amphibious_mechanized [amphibious_mechanized_equipment]
+    - amphibious_mechanized_assault [amphibious_mechanized_equipment]
+    - anti_tank_brigade [artyhorse_equipment]
+    - anti_tank_brigade_med [artyhorse_equipment]
+    - anti_tank_brigade_mot [汽车]
+    - anti_tank_brigade_mot_med [artytruck_equipment]
+    - camelry [畜力]
+    - cavalry [畜力]
+    - communist_militia
+    - conscripts
+    - fake_intel_unit
+    - fascist_militia
+    - guards_cavalry [畜力]
+    - guards_infantry
+    - guards_infantry_assault [SMG_equipment]
+    - guards_mechanized [机械化]
+    - guards_mechanized_assault [机械化]
+    - guards_motorized [摩托化]
+    - guards_motorized_assault [摩托化]
+    - guards_paratrooper
+    - gurkha
+    - infantry
+    - infantry_assault [SMG_equipment]
+    - irregulars_unit
+    - light_infantry
+    - luftwaffe_infantry
+    - marine
+    - marine_assault [SMG_equipment]
+    - mechanized [机械化]
+    - mechanized_assault [机械化]
+    - militia
+    - motorcycle_infantry [摩托车]
+    - motorized [摩托化]
+    - motorized_assault [摩托化]
+    - mountaineers
+    - paratrooper
+    - partisan
+    - semi_motorized [摩托化]
+    - semi_motorized_assault [摩托化]
+    - ss_anti_tank_brigade [artyhorse_equipment]
+    - ss_anti_tank_brigade_med [artyhorse_equipment]
+    - ss_anti_tank_brigade_mot [汽车]
+    - ss_anti_tank_brigade_mot_med [artytruck_equipment]
+    - ss_cavalry [畜力]
+    - ss_infantry
+    - ss_infantry_assault [SMG_equipment]
+    - ss_light_infantry
+    - ss_mechanized [机械化]
+    - ss_mechanized_assault [机械化]
+    - ss_motorcycle_infantry [摩托车]
+    - ss_motorized [摩托化]
+    - ss_motorized_assault [摩托化]
+    - ss_mountaineers
+    - ss_paratrooper
+    - ss_semi_motorized [摩托化]
+    - ss_semi_motorized_assault [摩托化]
+  - 装甲
+    - trm_guards_heavy_armor [trm_heavy_tank_chassis]
+    - trm_guards_medium_armor [trm_medium_tank_chassis]
+    - trm_heavy_armor [trm_heavy_tank_chassis]
+    - trm_light_armor [trm_light_tank_chassis]
+    - trm_medium_armor [trm_medium_tank_chassis]
+    - trm_ss_heavy_armor [trm_heavy_tank_chassis]
+    - trm_ss_light_armor [trm_light_tank_chassis]
+    - trm_ss_medium_armor [trm_medium_tank_chassis]
+  - 炮兵
+    - airborne_artillery_brigade [mountain_artillery_equipment]
+    - artillery_brigade [artyhorse_equipment]
+    - artillery_brigade_med [artyhorse_equipment]
+    - artillery_brigade_mot [artytruck_equipment]
+    - artillery_brigade_mot_med [artytruck_equipment]
+    - artillery_division [artytruck_equipment]
+    - guards_artillery_brigade [artyhorse_equipment]
+    - guards_artillery_brigade_med [artyhorse_equipment]
+    - guards_artillery_brigade_mot [artytruck_equipment]
+    - guards_artillery_brigade_mot_med [artytruck_equipment]
+    - guards_motorized_rocket_brigade [artytruck_equipment]
+    - guards_mountain_artillery_brigade [artyhorse_equipment]
+    - guards_mountain_artillery_brigade_mot [汽车]
+    - guards_rocket_artillery_brigade [汽车]
+    - motorized_rocket_brigade [artytruck_equipment]
+    - mountain_artillery_brigade [artyhorse_equipment]
+    - mountain_artillery_brigade_mot [汽车]
+    - rocket_artillery_brigade [汽车]
+    - ss_artillery_brigade [artyhorse_equipment]
+    - ss_artillery_brigade_mot [artytruck_equipment]
+    - ss_artillery_medium [artyhorse_equipment]
+    - ss_artillery_medium_mot [artytruck_equipment]
+    - ss_motorized_rocket_brigade [artytruck_equipment]
+    - ss_mountain_artillery_brigade [artyhorse_equipment]
+    - ss_mountain_artillery_brigade_mot [汽车]
+    - ss_rocket_artillery_brigade [汽车]
+  - 其他
+    - cas
+    - fighter
+支援连
+  - 指挥部
+    - DIV_HQ [畜力]
+    - DIV_HQ_airborne
+    - DIV_HQ_arm [机械化]
+    - DIV_HQ_car [汽车]
+    - DIV_HQ_mech [机械化]
+  - 防空连
+    - anti_air [artyhorse_equipment]
+    - anti_air_car [汽车]
+  - 重型防空连
+    - anti_air_heavy [artyhorse_equipment]
+    - anti_air_heavy_mot [artytractor_equipment]
+  - 反坦克连
+    - anti_tank [artyhorse_equipment]
+    - anti_tank_mot [汽车]
+  - 重型反坦克连
+    - anti_tank_heavy [artytruck_equipment]
+  - 重炮连
+    - artillery_heavy [artyhorse_equipment]
+    - artillery_heavy_mot [artytractor_equipment]
+  - 轨道炮连
+    - artillery_rail [railartillery_equipment]
+  - 战斗工兵连
+    - airborne_engineer
+    - combat_engineer
+    - combat_engineer_arm [机械化]
+    - combat_engineer_mech [机械化]
+    - combat_engineer_mot
+  - commando
+    - commando
+  - 工兵连
+    - engineer
+    - engineer_arm [机械化]
+    - engineer_mech [机械化]
+    - engineer_mot [摩托化]
+  - 医疗连
+    - field_hospital [汽车]
+    - field_hospital_cav [artyhorse_equipment]
+  - 后勤连
+    - logistics_company [artyhorse_equipment]
+    - logistics_company_car [汽车]
+    - logistics_company_mech [机械化]
+    - logistics_company_mot [摩托化]
+  - 维修连
+    - maintenance_company
+    - maintenance_company_arm
+  - military_police
+    - military_police [汽车]
+  - nkvd
+    - nkvd
+  - 侦察连
+    - recon
+    - recon_ac [motorized_AC_equipment]
+    - recon_cav [畜力]
+    - recon_mech [机械化]
+    - recon_mot [摩托车]
+    - trm_amphibious_armor_recon [trm_amph_tank_chassis]
+    - trm_cavalry_amphibious_armor_recon [trm_cavalry_tank_amphibious_chassis]
+    - trm_cavalry_armor_recon [trm_cavalry_tank_chassis]
+    - trm_light_amphibious_armor_recon [trm_light_tank_amphibious_chassis]
+    - trm_light_armor_recon [trm_light_tank_chassis]
+    - trm_para_airborne_armor_recon [trm_para_tank_chassis]
+    - trm_para_armor_recon [trm_para_tank_chassis]
+    - trm_tankette_amphibious_armor_recon [trm_tankette_tank_amphibious_chassis]
+    - trm_tankette_armor_recon [trm_tankette_tank_chassis]
+  - rocket_artillery
+    - rocket_artillery [汽车]
+  - 通信连
+    - signal_company
+    - signal_company_mot [汽车]
+  - 炮兵航空观察连
+    - spotter_air [spotter_planes_equipment]

@@ -122,6 +122,7 @@ def select_equipment_variants(equipment: Dict[str, Equipment]) -> Dict[str, str]
 # --- New: load division templates and unit equipment map from game/mod ---
 
 from hoiprod.ingestion.fs import read_text
+import re
 
 # --- Warning control -------------------------------------------------------
 _DISABLED_WARNINGS: set[str] = set()
@@ -135,6 +136,54 @@ def set_disabled_warnings(ids: set[str] | None):
 def _warn(wid: str, msg: str):
     if wid not in _DISABLED_WARNINGS:
         print(msg)
+
+
+# --- Mod descriptor handling (replace_path) --------------------------------
+_MOD_DESC_CACHE: Dict[str, Dict[str, set[str]]] = {}
+
+
+def _norm_relpath(p: str) -> str:
+    # Normalize to POSIX-like relative path without leading/trailing slashes
+    p = p.replace("\\", "/").strip()
+    p = p.lstrip("/")
+    p = p.rstrip("/")
+    return p
+
+
+def _load_mod_descriptor(mod_dir: str | None) -> Dict[str, set[str]]:
+    if not mod_dir:
+        return {"replace_path": set()}
+    if mod_dir in _MOD_DESC_CACHE:
+        return _MOD_DESC_CACHE[mod_dir]
+    desc_path = os.path.join(mod_dir, "descriptor.mod")
+    replace: set[str] = set()
+    if os.path.isfile(desc_path):
+        try:
+            data = parse_file(desc_path)
+            if isinstance(data, dict) and "replace_path" in data:
+                rp = data.get("replace_path")
+                if isinstance(rp, list):
+                    for v in rp:
+                        if isinstance(v, str):
+                            replace.add(_norm_relpath(v))
+                elif isinstance(rp, str):
+                    replace.add(_norm_relpath(rp))
+        except Exception:
+            # ignore descriptor parse errors gracefully
+            pass
+    _MOD_DESC_CACHE[mod_dir] = {"replace_path": replace}
+    return _MOD_DESC_CACHE[mod_dir]
+
+
+def _is_replaced(mod_dir: str | None, subpath: str) -> bool:
+    desc = _load_mod_descriptor(mod_dir)
+    rp = desc.get("replace_path", set())
+    sp = _norm_relpath(subpath)
+    for r in rp:
+        # If descriptor says replace_path=r, then any subpath under r is considered replaced
+        if sp == r or sp.startswith(r + "/"):
+            return True
+    return False
 
 
 def _merge_dict_counts(dst: Dict[str, int], src: Dict[str, int]):
@@ -206,9 +255,11 @@ def load_unit_equipment_map(game_dir: str, mod_dir: str | None = None, supported
     mapping: Dict[str, Dict[str, float]] = {}
     supported = set(supported_archetypes) if supported_archetypes is not None else set(SUPPORTED_ARCHETYPES)
     search_dirs: List[str] = []
+    # Always read mod units first
     if mod_dir:
         search_dirs.append(os.path.join(mod_dir, "common", "units"))
-    if game_dir:
+    # Append base units only if not replaced by mod descriptor
+    if game_dir and not _is_replaced(mod_dir, "common/units"):
         search_dirs.append(os.path.join(game_dir, "common", "units"))
     for d in search_dirs:
         files = list_txt_files(d)
@@ -367,7 +418,7 @@ def load_unit_defs(game_dir: str, mod_dir: str | None = None, supported_archetyp
     search_dirs: List[str] = []
     if mod_dir:
         search_dirs.append(os.path.join(mod_dir, "common", "units"))
-    if game_dir:
+    if game_dir and not _is_replaced(mod_dir, "common/units"):
         search_dirs.append(os.path.join(game_dir, "common", "units"))
     for d in search_dirs:
         files = list_txt_files(d)
